@@ -10,9 +10,19 @@ router.get('/', authenticate, async (req, res) => {
   res.json(entries);
 });
 
+const pickEntryFields = (body = {}) => {
+  const allowed = {};
+  if (body.category !== undefined) allowed.category = body.category;
+  if (body.name !== undefined) allowed.name = body.name;
+  if (body.amount !== undefined) allowed.amount = body.amount;
+  if (body.profit !== undefined) allowed.profit = body.profit;
+  if (body.date !== undefined) allowed.date = body.date;
+  return allowed;
+};
+
 // POST create entry
 router.post('/', authenticate, async (req, res) => {
-  const entry = new Entry({ ...req.body, userId: req.user.id });
+  const entry = new Entry({ ...pickEntryFields(req.body), userId: req.user.id });
   await entry.save();
   res.status(201).json(entry);
 });
@@ -21,9 +31,10 @@ router.post('/', authenticate, async (req, res) => {
 router.put('/:id', authenticate, async (req, res) => {
   const updated = await Entry.findOneAndUpdate(
     { _id: req.params.id, userId: req.user.id },
-    req.body,
-    { new: true }
+    { $set: pickEntryFields(req.body) },
+    { new: true, runValidators: true }
   );
+  if (!updated) return res.status(404).json({ message: 'Entry not found' });
   res.json(updated);
 });
 
